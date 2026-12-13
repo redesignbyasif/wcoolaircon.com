@@ -1,0 +1,39 @@
+/*
+ * WordPress-specific adjustments only.
+ * The entire visual design system lives in main.css (shared with the
+ * static site) — keep this file limited to WP environment quirks.
+ */
+
+/* Admin bar offset for the sticky header */
+@media screen and (min-width: 783px) {
+  body.admin-bar .site-header { top: 32px; }
+}
+@media screen and (max-width: 782px) {
+  body.admin-bar .site-header { top: 46px; }
+  body.admin-bar .site-header.nav-open .main-nav { top: calc(var(--header-h) + 46px); max-height: calc(100vh - var(--header-h) - 46px); }
+}
+
+/* WordPress editor / block content inside .prose */
+.prose .wp-block-image { margin: 1.6em 0; }
+.prose .wp-block-image img { border-radius: 16px; border: 1px solid #D8E6EC; }
+.prose .wp-block-quote {
+  border-left: 4px solid #16B8D4;
+  background: #EAF7FB;
+  padding: 14px 20px;
+  border-radius: 0 12px 12px 0;
+  font-style: normal;
+}
+.prose .wp-block-separator { border: 0; border-top: 1px solid #D8E6EC; margin: 2rem 0; }
+.prose .wp-block-table { margin: 1.4em 0; }
+.prose .wp-block-table table { min-width: 480px; }
+.prose .wp-block-gallery { padding: 0; }
+
+/* Alignments */
+.prose .alignleft { float: left; margin: .3em 1.4em 1em 0; }
+.prose .alignright { float: right; margin: .3em 0 1em 1.4em; }
+.prose .aligncenter { margin-left: auto; margin-right: auto; display: block; }
+
+/* Admin bar must never break the mobile CTA bar */
+@media screen and (max-width: 680px) {
+  body.admin-bar { padding-bottom: 74px; }
+}

@@ -1,0 +1,25 @@
+name: Static site QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Validates the committed docs/ against the committed CSV:
+      # structure, SEO metas, H1/title/canonical parity, JSON-LD, internal
+      # links, image alts, form field rules, restricted-claim scan.
+      - name: Run QA checks
+        run: python3 build/qa_check.py
+      - name: Verify WordPress theme data in sync
+        run: |
+          python3 build/generate_site.py
+          git diff --quiet -- wordpress-theme/wcool-aircon/inc/data/pages.json \
+            || { echo "pages.json out of sync — run build/generate_site.py and commit"; exit 1; }
