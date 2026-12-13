@@ -111,10 +111,17 @@ either version.
 2. Repo **Settings → Pages → Build and deployment**:
    - Source: **Deploy from a branch**
    - Branch: `main`, folder: **`/docs`**
-3. Under **Custom domain** enter `wcoolaircon.com` (DNS: A records → GitHub Pages
-   IPs, or CNAME for a subdomain; enable **Enforce HTTPS**).
-4. `docs/` uses **root-absolute** URLs (`/assets/…`, `/about-us/`) — correct for a
-   custom domain at the domain root, which is how the CSV defines every URL.
+3. The site is live immediately at the **project URL**:
+   `https://<user>.github.io/<repo>/` — the generator emits **portable
+   depth-relative URLs** (`../assets/…`, `../about-us/`) so it works at any
+   base path: GitHub project pages, a custom domain at the domain root, or a
+   plain local server. Canonical/OG/JSON-LD URLs stay absolute
+   (`https://wcoolaircon.com/…`) for SEO.
+4. Later, under **Custom domain** enter `wcoolaircon.com` (DNS: A records →
+   GitHub Pages IPs, or CNAME for a subdomain; enable **Enforce HTTPS**) —
+   no rebuild needed, relative links resolve identically at the domain root.
+   The root `404.html` is the one file kept root-absolute (GitHub serves it
+   for unknown URLs at any depth).
 5. `.nojekyll` is already present (keeps Jekyll from touching the files).
 
 The QA workflow (`.github/workflows/qa.yml`) runs `build/qa_check.py` on every

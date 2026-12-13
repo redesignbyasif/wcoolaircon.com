@@ -180,6 +180,28 @@ ICONS = {
 }
 
 
+def portable_urls(html_doc: str, depth: int) -> str:
+    """Rewrite root-relative URLs to depth-relative ones.
+
+    The site must work at ANY base path: GitHub Pages project URL
+    (/wcoolaircon.com/...), the custom domain root (https://wcoolaircon.com)
+    and a local server. Absolute URLs (canonical, OG, JSON-LD, wa.me, tel:)
+    are untouched; root files like sitemap.xml keep absolute production URLs.
+    """
+    prefix = "../" * depth
+
+    def attr_repl(m: re.Match) -> str:
+        target = prefix + m.group(2)
+        if target == "":
+            target = "./"
+        return f'{m.group(1)}="{target}"'
+
+    html_doc = re.sub(r'(href|src|srcset|data-success-url)="/(?!/)([^"]*)"', attr_repl, html_doc)
+    # continuation URLs inside srcset lists: ', /assets/… 640w'
+    html_doc = re.sub(r'(?<=, )/(?!/)', prefix, html_doc)
+    return html_doc
+
+
 def esc(s: str) -> str:
     return html.escape(s or "", quote=False)
 
@@ -449,6 +471,8 @@ def cta_href(label: str, kind: str, page) -> str:
     overrides = {
         ("WC-INFO-01", "primary"): "/contact-us/",
         ("WC-INFO-01", "secondary"): "/reviews/",
+        ("WC-INFO-02", "secondary"): "#enquiry",
+        ("WC-INFO-03", "primary"): "#enquiry",
         ("WC-INFO-04", "primary"): "/our-work/",
         ("WC-INFO-04", "secondary"): "/reviews/",
         ("WC-INFO-05", "primary"): "/booking/",
@@ -1091,8 +1115,10 @@ def output_path_for(target: str) -> Path:
     return DOCS / rel / "index.html"
 
 
-def page_html(page, all_pages) -> str:
+def page_html(page, all_pages, depth: int | None = None, portable: bool = True) -> str:
     path = page["Target_URL"]
+    if depth is None:
+        depth = 0 if path == "/" else path.strip("/").count("/") + 1
     pid = page["Page_ID"]
     ptype = page["Page_Type"]
     title = page["SEO_Title"]
@@ -1232,7 +1258,7 @@ def page_html(page, all_pages) -> str:
 </html>
 """
     _ = status_cls
-    return head
+    return portable_urls(head, depth) if portable else head
 
 
 # --------------------------------------------------------------------------
@@ -1371,7 +1397,11 @@ def main():
         out.write_text(html_doc, encoding="utf-8")
         written.append(str(out.relative_to(DOCS)))
         if p["Target_URL"] == "/404/":
-            (DOCS / "404.html").write_text(html_doc, encoding="utf-8")
+            # GitHub Pages serves the ROOT 404.html for unknown URLs at ANY
+            # depth — keep it fully root-absolute (production custom domain)
+            # while /404/index.html uses portable relative URLs like every page.
+            root_404 = page_html(p, PAGES, portable=False)
+            (DOCS / "404.html").write_text(root_404, encoding="utf-8")
             written.append("404.html")
 
     write_sitemap()

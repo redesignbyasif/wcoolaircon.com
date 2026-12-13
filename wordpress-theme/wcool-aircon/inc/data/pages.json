@@ -82,7 +82,7 @@
   },
   "cta_secondary": {
    "label": "Send an enquiry form",
-   "href": "/booking/"
+   "href": "#enquiry"
   },
   "seo": {
    "title": "Contact W COOL AIRCON | Call or WhatsApp for Aircon Service",
@@ -109,7 +109,7 @@
   "hero_image_alt": "Aircon service booking form for W COOL AIRCON customers in Singapore",
   "cta_primary": {
    "label": "Submit booking",
-   "href": "/booking/"
+   "href": "#enquiry"
   },
   "cta_secondary": {
    "label": "WhatsApp for instant reply",

@@ -13,6 +13,7 @@ import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
@@ -106,7 +107,12 @@ def load_pages():
     return [dict(zip(header, r)) for r in rows[9:] if r and r[0].strip()]
 
 
-def check_page(path: Path, page: dict | None):
+def resolve_local(route: str, ref: str) -> str:
+    """Resolve a root-relative or depth-relative ref against the page route."""
+    return urlparse(urljoin("https://site.local" + route, ref)).path
+
+
+def check_page(path: Path, page: dict | None, route: str = "/"):
     rel = path.relative_to(DOCS)
     text = path.read_text(encoding="utf-8")
     c = Checker()
@@ -139,18 +145,11 @@ def check_page(path: Path, page: dict | None):
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{tag}: invalid JSON-LD ({e})")
 
-    # --- links ---
-    for href in c.links:
-        stats["links"] += 1
-        if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
-            continue
-        if href.startswith(BASE):
-            errors.append(f"{tag}: absolute internal link (should be root-relative): {href}")
-            continue
-        if href.startswith("http"):
-            continue  # external
-        # internal root-relative
-        p = href.split("#")[0].split("?")[0]
+    # --- links (root-relative, depth-relative and absolute all supported) ---
+    # The root 404.html is intentionally root-absolute (served at any depth).
+    root_error_doc = str(rel) == "404.html"
+
+    def check_target(href: str, p: str):
         if p.endswith("/"):
             target = DOCS / p.lstrip("/") / "index.html"
         else:
@@ -160,9 +159,23 @@ def check_page(path: Path, page: dict | None):
             if p.startswith("/blog/") and p != "/blog/":
                 warnings.append(f"{tag}: pending blog article link {p}")
             else:
-                errors.append(f"{tag}: broken internal link {p}")
+                errors.append(f"{tag}: broken internal link {href} → {p}")
         else:
             stats["internal_ok"] += 1
+
+    for href in c.links:
+        stats["links"] += 1
+        if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
+            continue
+        if href.startswith("http"):
+            if not href.startswith(BASE):
+                continue  # external
+            if not root_error_doc:
+                errors.append(f"{tag}: absolute internal <a href> (must be portable): {href}")
+                continue
+            check_target(href, urlparse(href).path or "/")
+            continue
+        check_target(href, resolve_local(route, href.split("#")[0].split("?")[0]))
 
     # --- images ---
     for src, alt in c.imgs:
@@ -171,7 +184,12 @@ def check_page(path: Path, page: dict | None):
         elif alt.strip() == "":
             warnings.append(f"{tag}: empty alt on {src}")
         if src.startswith(BASE):
-            errors.append(f"{tag}: absolute image src {src}")
+            if not root_error_doc:
+                errors.append(f"{tag}: absolute image src {src}")
+        elif src and not src.startswith("http"):
+            ip = resolve_local(route, src)
+            if not (DOCS / ip.lstrip("/")).exists():
+                errors.append(f"{tag}: broken image src {src}")
 
     # --- page-specific vs CSV ---
     if page:
@@ -216,6 +234,11 @@ def check_page(path: Path, page: dict | None):
         if sorted(c.form_fields) != sorted(expected):
             errors.append(f"{tag}: form fields {c.form_fields} != {expected}")
 
+    # --- portability scan: no root-absolute href/src outside the root 404 ---
+    if str(rel) != "404.html":
+        for m in re.finditer(r'(href|src|srcset|data-success-url)="/(?!/)', text):
+            errors.append(f"{tag}: non-portable root-absolute URL {m.group(0)!r}")
+
     # --- restriction scan ---
     lowered = text.lower()
     for bad in ("award-winning", "best in singapore", "#1 in singapore",
@@ -248,7 +271,7 @@ def main():
             route = "/404/"
         else:
             route = rel
-        check_page(f, by_path.get(route))
+        check_page(f, by_path.get(route), route)
 
     # sitemap sanity
     sm = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
